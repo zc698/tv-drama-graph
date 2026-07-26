@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "title": "隐秘的角落",
+    "episode_total": 12,
+    "current_episode": 1,
+    "episode_title": "暑假",
+    "year": 2005,
+    "location": "宁州"
+  },
+  "characters": [
+    {"id": "P01", "name": "朱朝阳", "role": "主角", "identity": "中学生", "trait": "学习成绩好，性格内向", "faction": "O04", "first_ep": 1, "avatar": "👦"},
+    {"id": "P02", "name": "周春红", "role": "母亲", "identity": "景区工作人员", "trait": "对儿子期望高，态度强势", "faction": null, "first_ep": 1, "avatar": "👩"},
+    {"id": "P03", "name": "朱永平", "role": "生父", "identity": "永平水产厂老板", "trait": "已重组家庭", "faction": "O02", "first_ep": 1, "avatar": "👨"},
+    {"id": "P04", "name": "王瑶", "role": "继母", "identity": "朱永平现任妻子", "trait": "护女", "faction": "O02", "first_ep": 1, "avatar": "👩‍🦰"},
+    {"id": "P05", "name": "朱晶晶", "role": "同父异母妹", "identity": "小学生", "trait": "任性顽皮", "faction": "O02", "first_ep": 1, "avatar": "👧"},
+    {"id": "P06", "name": "严良", "role": "朋友", "identity": "福利院偷跑少年", "trait": "重情义、胆大", "faction": "O01", "first_ep": 1, "avatar": "🧒"},
+    {"id": "P07", "name": "普普", "role": "朋友", "identity": "福利院女孩", "trait": "跟着严良", "faction": "O01", "first_ep": 1, "avatar": "👧🏻"},
+    {"id": "P08", "name": "老陈", "role": "警察", "identity": "即将退休民警", "trait": "责任心强", "faction": "O03", "first_ep": 1, "avatar": "👮"},
+    {"id": "P09", "name": "严文斌", "role": "父亲", "identity": "严良之父（提及未出场）", "trait": "老陈旧识", "faction": null, "first_ep": 1, "avatar": "👤"},
+    {"id": "P10", "name": "叶军", "role": "家长", "identity": "叶驰敏父亲", "trait": "工作繁忙", "faction": null, "first_ep": 1, "avatar": "🧑"},
+    {"id": "P11", "name": "叶驰敏", "role": "同学", "identity": "朱朝阳同班", "trait": "父亲打断家长会而尴尬", "faction": "O04", "first_ep": 1, "avatar": "👧🏼"},
+    {"id": "P12", "name": "班主任", "role": "老师", "identity": "朱朝阳班主任", "trait": "关心学生性格", "faction": "O04", "first_ep": 1, "avatar": "🧑‍🏫"}
+  ],
+  "locations": [
+    {"id": "L01", "name": "宁州一中", "icon": "🏫", "type": "学校", "desc": "期末家长会举办地"},
+    {"id": "L02", "name": "朱朝阳家", "icon": "🏠", "type": "住宅", "desc": "严良普普借宿处"},
+    {"id": "L03", "name": "商场", "icon": "🏬", "type": "商业", "desc": "父亲买鞋+踩鞋事件"},
+    {"id": "L04", "name": "六峰山", "icon": "⛰️", "type": "景区", "desc": "三人明日约定去处（伏笔）"},
+    {"id": "L05", "name": "景区", "icon": "🌄", "type": "景区", "desc": "周春红工作的景区"}
+  ],
+  "factions": [
+    {"id": "O01", "name": "福利院", "type": "组织", "color": "#8b5cf6", "desc": "严良、普普的来处"},
+    {"id": "O02", "name": "永平水产厂", "type": "家族企业", "color": "#f59e0b", "desc": "朱永平家族（含王瑶、朱晶晶）"},
+    {"id": "O03", "name": "宁州警方", "type": "公安机关", "color": "#3b82f6", "desc": "老陈所属"},
+    {"id": "O04", "name": "宁州一中", "type": "学校", "color": "#10b981", "desc": "朱朝阳、叶驰敏就读"}
+  ],
+  "relations": [
+    {"from": "P01", "to": "P02", "type": "亲属", "label": "母子", "color": "#e11d48"},
+    {"from": "P01", "to": "P03", "type": "亲属", "label": "父子(疏远)", "color": "#e11d48"},
+    {"from": "P03", "to": "P04", "type": "亲属", "label": "夫妻", "color": "#e11d48"},
+    {"from": "P03", "to": "P05", "type": "亲属", "label": "父女", "color": "#e11d48"},
+    {"from": "P04", "to": "P05", "type": "亲属", "label": "母女", "color": "#e11d48"},
+    {"from": "P01", "to": "P05", "type": "敌对", "label": "同父异母(冲突)", "color": "#dc2626"},
+    {"from": "P06", "to": "P07", "type": "同伴", "label": "同伴", "color": "#10b981"},
+    {"from": "P06", "to": "P01", "type": "友好", "label": "朋友(借宿)", "color": "#10b981"},
+    {"from": "P07", "to": "P01", "type": "友好", "label": "朋友", "color": "#10b981"},
+    {"from": "P06", "to": "P09", "type": "亲属", "label": "父子", "color": "#e11d48"},
+    {"from": "P08", "to": "P09", "type": "友好", "label": "旧识", "color": "#f59e0b"},
+    {"from": "P08", "to": "P06", "type": "追寻", "label": "寻找", "color": "#3b82f6"},
+    {"from": "P10", "to": "P11", "type": "亲属", "label": "父女", "color": "#e11d48"},
+    {"from": "P12", "to": "P01", "type": "师生", "label": "师生", "color": "#8b5cf6"},
+    {"from": "P12", "to": "P02", "type": "师生", "label": "老师-家长", "color": "#8b5cf6"}
+  ],
+  "events": [
+    {"id": "E01", "ep": 1, "title": "期末家长会", "location": "L01", "characters": ["P01", "P02", "P10", "P11", "P12"], "desc": "2005年夏，宁州一中举办期末家长会", "evidence": "第1集开场"},
+    {"id": "E02", "ep": 1, "title": "叶军打断家长会", "location": "L01", "characters": ["P10", "P11"], "desc": "叶军迟到打断会议，让叶驰敏坐立难安", "evidence": "第1集家长会场景"},
+    {"id": "E03", "ep": 1, "title": "老师与周春红谈话", "location": "L01", "characters": ["P02", "P12"], "desc": "老师提醒朱朝阳性格内向，周春红态度强硬", "evidence": "第1集会后场景"},
+    {"id": "E04", "ep": 1, "title": "严良普普偷跑", "location": null, "characters": ["P06", "P07"], "desc": "两人从福利院偷跑到宁州", "evidence": "第1集"},
+    {"id": "E05", "ep": 1, "title": "严良普普借宿朱家", "location": "L02", "characters": ["P01", "P06", "P07"], "desc": "两人到朱朝阳家借宿，打破朱的暑假生活", "evidence": "第1集"},
+    {"id": "E06", "ep": 1, "title": "老陈得知严良偷跑", "location": null, "characters": ["P08"], "desc": "民警老陈得知消息，决心一定要找到严良", "evidence": "第1集"},
+    {"id": "E07", "ep": 1, "title": "商场踩鞋事件", "location": "L03", "characters": ["P01", "P03", "P04", "P05"], "desc": "朱晶晶玩闹踩脏朱朝阳新鞋，朱朝阳委屈回家", "evidence": "第1集"},
+    {"id": "E08", "ep": 1, "title": "六峰山约定(伏笔)", "location": "L04", "characters": ["P01", "P06", "P07"], "desc": "三人开心地约定明天六峰山之旅", "evidence": "第1集结尾", "flag": "伏笔"},
+    {"id": "E09", "ep": 1, "title": "朱朝阳带二人去景区", "location": "L05", "characters": ["P01", "P02", "P06", "P07"], "desc": "朱朝阳带普普、严良去母亲工作的景区", "evidence": "第1集结尾"}
+  ]
+}
