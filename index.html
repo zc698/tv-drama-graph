@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电视剧剧情图谱 · TV Drama Graph</title>
+<style>
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px;text-align:center}
+  h1{font-size:26px;margin:0 0 8px;background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  p{color:#94a3b8;margin:6px 0;max-width:520px;line-height:1.6}
+  .cards{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-top:28px}
+  a.card{display:block;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:20px 26px;color:#e2e8f0;text-decoration:none;transition:all .2s;min-width:200px}
+  a.card:hover{border-color:#3b82f6;transform:translateY(-3px);background:#243044}
+  a.card .t{font-size:17px;font-weight:600;color:#60a5fa;margin-bottom:6px}
+  a.card .d{font-size:13px;color:#94a3b8}
+  .foot{margin-top:36px;font-size:13px;color:#64748b}
+  .foot a{color:#94a3b8}
+</style>
+</head>
+<body>
+  <h1>🎬 电视剧剧情图谱</h1>
+  <p>把追剧时脑海里的人物关系网，变成可交互的可视化图谱。人物、关系、地点、势力与事件，随剧情逐集展开。</p>
+  <div class="cards">
+    <a class="card" href="examples/yinmi-ep01/yinmi-ep01.html">
+      <div class="t">《隐秘的角落》第1集 ▶</div>
+      <div class="d">12人物 · 15关系 · 9事件 · 六视图交互</div>
+    </a>
+    <a class="card" href="https://github.com/zc698/tv-drama-graph" target="_blank" rel="noopener">
+      <div class="t">GitHub 源码 ↗</div>
+      <div class="d">AgentSkill · D3.js · MIT License</div>
+    </a>
+  </div>
+  <div class="foot">
+    设计致敬 <a href="https://github.com/LucianaiB2004/novel-fan-graph" target="_blank" rel="noopener">novel-fan-graph（小说迷图谱）</a>
+  </div>
+</body>
+</html>
