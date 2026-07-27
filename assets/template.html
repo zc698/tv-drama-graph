@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>隐秘的角落 · 剧情图谱 · 第1集《暑假》</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剧情图谱</title>
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <style>
   :root {
@@ -14,11 +15,17 @@
   header{padding:20px 30px;background:linear-gradient(135deg,#1e40af,#7c3aed);border-bottom:2px solid var(--border);position:sticky;top:0;z-index:100}
   header h1{font-size:22px;margin-bottom:5px}
   header .subtitle{color:#cbd5e1;font-size:14px}
-  .tabs{display:flex;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:80px;z-index:99}
+  .tabs{display:flex;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:82px;z-index:99}
   .tab{padding:14px 24px;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent;transition:all 0.2s;font-size:15px;font-weight:500}
   .tab:hover{color:var(--text);background:rgba(59,130,246,0.05)}
   .tab.active{color:var(--primary);border-bottom-color:var(--primary);background:rgba(59,130,246,0.1)}
   .container{max-width:1400px;margin:0 auto;padding:30px}
+  /* 剧集进度条 */
+  .ep-bar{max-width:1400px;margin:0 auto;padding:16px 30px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .ep-bar .ep-label{font-size:14px;color:var(--accent);font-weight:bold;white-space:nowrap}
+  .ep-bar input[type=range]{flex:1;min-width:200px;accent-color:var(--accent);height:6px}
+  .ep-bar .ep-cur{font-size:13px;color:var(--muted);white-space:nowrap;min-width:180px}
+  .ep-bar .ep-hint{font-size:12px;color:#64748b;flex-basis:100%}
   .view{display:none}
   .view.active{display:block}
   .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:15px;margin-bottom:25px}
@@ -47,9 +54,11 @@
   .member-chip{background:rgba(59,130,246,0.2);border:1px solid var(--primary);padding:3px 10px;border-radius:20px;font-size:12px}
   .timeline{position:relative;padding-left:30px}
   .timeline::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:2px;background:var(--primary)}
+  .ep-group-title{font-size:14px;color:var(--primary);font-weight:bold;margin:18px 0 10px;position:relative}
   .event-item{position:relative;background:rgba(15,23,42,0.6);border:1px solid var(--border);border-radius:10px;padding:15px;margin-bottom:15px}
   .event-item::before{content:"";position:absolute;left:-25px;top:20px;width:12px;height:12px;background:var(--accent);border-radius:50%;border:3px solid var(--bg)}
-  .event-item .title{font-size:15px;font-weight:bold;color:#f8fafc;margin-bottom:5px;display:flex;align-items:center;gap:8px}
+  .event-item .title{font-size:15px;font-weight:bold;color:#f8fafc;margin-bottom:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .event-item .ep-tag{background:var(--primary);color:#fff;padding:1px 8px;border-radius:4px;font-size:11px}
   .event-item .flag{background:var(--accent);color:#000;padding:1px 6px;border-radius:4px;font-size:11px}
   .event-item .desc{font-size:13px;color:var(--muted);margin:5px 0}
   .event-item .meta{font-size:11px;color:#64748b;margin-top:8px}
@@ -59,20 +68,30 @@
   .detail-panel h3{color:var(--accent);margin-bottom:10px}
   .detail-panel p{font-size:13px;margin:5px 0;line-height:1.6}
   .detail-panel .label{color:var(--muted);display:inline-block;width:70px}
+  .empty{color:#64748b;font-size:13px;padding:10px 0}
   footer{text-align:center;padding:20px;color:var(--muted);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
   @media (max-width:768px){
     .stats{grid-template-columns:repeat(2,1fr)}
     .container{padding:15px}
     .detail-panel{position:relative;right:0;top:0;width:100%;margin-top:15px}
+    .ep-bar .ep-cur{min-width:0}
   }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>🎬 隐秘的角落 · 剧情图谱</h1>
-  <div class="subtitle">第1集《暑假》· 2005年夏 · 宁州 · 由机器猫🤖生成</div>
+  <h1 id="hd-title">🎬 剧情图谱</h1>
+  <div class="subtitle" id="hd-subtitle"></div>
 </header>
+
+<!-- 剧集进度条：拖动只显示到该集为止的信息，防剧透 -->
+<div class="ep-bar" id="ep-bar">
+  <span class="ep-label">🎬 剧集进度</span>
+  <input type="range" id="ep-slider" min="1" max="12" value="12" step="1">
+  <span class="ep-cur" id="ep-cur"></span>
+  <span class="ep-hint">拖动滑块查看剧情演进：只显示到当前集为止已出现的人物 / 关系 / 事件（防剧透）</span>
+</div>
 
 <div class="tabs">
   <div class="tab active" data-view="overview">📊 总览</div>
@@ -95,15 +114,12 @@
       <div class="stat"><div class="num" id="stat-events">-</div><div class="label">事件</div></div>
     </div>
     <div class="panel">
-      <h2>剧集简介</h2>
-      <p style="line-height:1.8">2005年夏，海边小城宁州进入暑假。一场闷热的期末家长会上，班主任提醒周春红儿子朱朝阳性格内向。这一天，朱朝阳的暑假被两名从福利院偷跑而来的孩子——严良和普普打破，他们请求借宿。与此同时，即将退休的民警老陈决心找到严良。而朱朝阳在商场遇到父亲朱永平的新家庭，被同父异母妹妹朱晶晶踩脏了新鞋。三个孩子相约明天去六峰山——一个改变命运的伏笔就此埋下。</p>
+      <h2 id="intro-title">剧集简介</h2>
+      <p style="line-height:1.8" id="intro-text"></p>
     </div>
     <div class="panel">
-      <h2>关键伏笔</h2>
-      <div class="event-item">
-        <div class="title">⛰️ 六峰山约定 <span class="flag">伏笔</span></div>
-        <div class="desc">朱朝阳、严良、普普三人开心地约定明天去六峰山，这场"看似普通的旅行"将成为整部剧的重要转折点。</div>
-      </div>
+      <h2>关键伏笔 / 转折</h2>
+      <div id="flag-list"></div>
     </div>
   </div>
 
@@ -118,7 +134,7 @@
   <!-- 人物 -->
   <div class="view" id="view-characters">
     <div class="panel">
-      <h2>本集出场人物（12人）</h2>
+      <h2 id="char-head">出场人物</h2>
       <div class="card-grid" id="char-list"></div>
     </div>
   </div>
@@ -126,7 +142,7 @@
   <!-- 地点 -->
   <div class="view" id="view-locations">
     <div class="panel">
-      <h2>本集场景（5处）</h2>
+      <h2 id="loc-head">场景</h2>
       <div class="card-grid" id="loc-list"></div>
     </div>
   </div>
@@ -134,7 +150,7 @@
   <!-- 势力 -->
   <div class="view" id="view-factions">
     <div class="panel">
-      <h2>势力/组织（4个）</h2>
+      <h2 id="faction-head">势力/组织</h2>
       <div id="faction-list"></div>
     </div>
   </div>
@@ -142,7 +158,7 @@
   <!-- 事件 -->
   <div class="view" id="view-timeline">
     <div class="panel">
-      <h2>事件时间线（9件）</h2>
+      <h2 id="timeline-head">事件时间线</h2>
       <div class="timeline" id="timeline-list"></div>
     </div>
   </div>
@@ -155,18 +171,148 @@
 </div>
 
 <footer>
-  🤖 机器猫制作 · 数据源：《隐秘的角落》剧情梗概 · 交互技术：D3.js
+  🤖 机器猫制作 · 交互技术：D3.js · 剧集进度条支持防剧透浏览
 </footer>
 
 <script>
 const DATA = /*__DATA__*/;
 
-// 统计
-document.getElementById('stat-chars').textContent = DATA.characters.length;
-document.getElementById('stat-locs').textContent = DATA.locations.length;
-document.getElementById('stat-factions').textContent = DATA.factions.length;
-document.getElementById('stat-relations').textContent = DATA.relations.length;
-document.getElementById('stat-events').textContent = DATA.events.length;
+// ============ 剧集进度状态 ============
+const TOTAL_EP = DATA.meta.episode_total || Math.max(...DATA.events.map(e => e.ep || 1), 1);
+let curEp = TOTAL_EP;
+
+// 头部
+document.title = (DATA.meta.title || '剧情图谱') + ' · 剧情图谱';
+document.getElementById('hd-title').textContent = '🎬 ' + (DATA.meta.title || '剧情图谱') + ' · 剧情图谱';
+
+// 进度条初始化
+const slider = document.getElementById('ep-slider');
+slider.max = TOTAL_EP;
+slider.value = TOTAL_EP;
+slider.addEventListener('input', () => { curEp = +slider.value; renderAll(); });
+
+// 按当前集过滤
+function visibleEvents() { return DATA.events.filter(e => (e.ep || 1) <= curEp); }
+function visibleCharIds() {
+  const ids = new Set();
+  // 事件里出现过的人物
+  visibleEvents().forEach(e => (e.characters||[]).forEach(id => ids.add(id)));
+  // 以及 first_ep 已到的人物（即使没进事件）
+  DATA.characters.forEach(c => { if ((c.first_ep || 1) <= curEp) ids.add(c.id); });
+  return ids;
+}
+function visibleChars() { const ids = visibleCharIds(); return DATA.characters.filter(c => ids.has(c.id)); }
+function visibleRelations() {
+  const ids = visibleCharIds();
+  return DATA.relations.filter(r => ids.has(r.from) && ids.has(r.to));
+}
+function visibleLocations() {
+  const locIds = new Set(visibleEvents().map(e => e.location).filter(Boolean));
+  return DATA.locations.filter(l => locIds.has(l.id));
+}
+function visibleFactions() {
+  const chars = visibleChars();
+  const facIds = new Set(chars.map(c => c.faction).filter(Boolean));
+  return DATA.factions.filter(f => facIds.has(f.id));
+}
+
+// ============ 渲染 ============
+function renderAll() {
+  const chars = visibleChars(), locs = visibleLocations(), facs = visibleFactions();
+  const rels = visibleRelations(), evts = visibleEvents();
+
+  // 进度文字
+  document.getElementById('ep-cur').textContent =
+    curEp >= TOTAL_EP ? `第 ${TOTAL_EP} 集（全剧）` : `看到第 ${curEp} / ${TOTAL_EP} 集`;
+  // 副标题
+  document.getElementById('hd-subtitle').textContent =
+    `${DATA.meta.year ? DATA.meta.year + '年 · ' : ''}${DATA.meta.location || ''} · 当前进度：第${curEp}集 · 由机器猫🤖生成`;
+
+  // 统计
+  document.getElementById('stat-chars').textContent = chars.length;
+  document.getElementById('stat-locs').textContent = locs.length;
+  document.getElementById('stat-factions').textContent = facs.length;
+  document.getElementById('stat-relations').textContent = rels.length;
+  document.getElementById('stat-events').textContent = evts.length;
+
+  // 简介
+  document.getElementById('intro-title').textContent =
+    `剧集简介（${DATA.meta.title}）`;
+  document.getElementById('intro-text').textContent =
+    DATA.meta.intro || `《${DATA.meta.title}》全${TOTAL_EP}集剧情图谱。拖动上方进度条可按集查看人物、关系与事件的演进。`;
+
+  // 伏笔/转折
+  const flagBox = document.getElementById('flag-list');
+  const flagged = evts.filter(e => e.flag);
+  flagBox.innerHTML = flagged.length ? flagged.map(e => `
+    <div class="event-item">
+      <div class="title"><span class="ep-tag">第${e.ep}集</span>${e.title} <span class="flag">${e.flag}</span></div>
+      <div class="desc">${e.desc}</div>
+    </div>`).join('') : '<div class="empty">当前进度暂无标记伏笔/转折</div>';
+
+  // 人物
+  document.getElementById('char-head').textContent = `出场人物（${chars.length}人）`;
+  const charList = document.getElementById('char-list');
+  charList.innerHTML = '';
+  chars.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'char-card';
+    el.innerHTML = `<div class="avatar">${c.avatar}</div><div class="name">${c.name}</div><div class="role">${c.role}</div><div class="trait">${c.identity}<br>${c.trait}</div>`;
+    el.addEventListener('click', () => showCharDetail(c));
+    charList.appendChild(el);
+  });
+
+  // 地点
+  document.getElementById('loc-head').textContent = `场景（${locs.length}处）`;
+  const locList = document.getElementById('loc-list');
+  locList.innerHTML = locs.length ? '' : '<div class="empty">当前进度暂无场景</div>';
+  locs.forEach(l => {
+    const el = document.createElement('div');
+    el.className = 'location-card';
+    el.innerHTML = `<div class="icon">${l.icon}</div><div class="info"><div class="name">${l.name}</div><div class="type">${l.type}</div><div class="desc">${l.desc}</div></div>`;
+    locList.appendChild(el);
+  });
+
+  // 势力
+  document.getElementById('faction-head').textContent = `势力/组织（${facs.length}个）`;
+  const factionList = document.getElementById('faction-list');
+  factionList.innerHTML = facs.length ? '' : '<div class="empty">当前进度暂无势力</div>';
+  facs.forEach(f => {
+    const members = chars.filter(c => c.faction === f.id);
+    const el = document.createElement('div');
+    el.className = 'faction-card';
+    el.style.borderLeftColor = f.color;
+    el.innerHTML = `<div class="name" style="color:${f.color}">${f.name}</div><div class="desc">${f.desc} · ${f.type}</div><div class="faction-members">${members.map(m => `<span class="member-chip">${m.avatar} ${m.name}</span>`).join('')}</div>`;
+    factionList.appendChild(el);
+  });
+
+  // 时间线（按集分组）
+  document.getElementById('timeline-head').textContent = `事件时间线（${evts.length}件）`;
+  const timelineList = document.getElementById('timeline-list');
+  timelineList.innerHTML = '';
+  let lastEp = null;
+  evts.slice().sort((a,b) => (a.ep||1)-(b.ep||1)).forEach(e => {
+    if (e.ep !== lastEp) {
+      const g = document.createElement('div');
+      g.className = 'ep-group-title';
+      g.textContent = `第 ${e.ep} 集`;
+      timelineList.appendChild(g);
+      lastEp = e.ep;
+    }
+    const chs = (e.characters||[]).map(id => {
+      const c = DATA.characters.find(x => x.id === id);
+      return c ? `${c.avatar}${c.name}` : id;
+    }).join(' / ');
+    const loc = e.location ? DATA.locations.find(l => l.id === e.location) : null;
+    const el = document.createElement('div');
+    el.className = 'event-item';
+    el.innerHTML = `<div class="title">${e.title}${e.flag ? `<span class="flag">${e.flag}</span>` : ''}</div><div class="desc">${e.desc}</div><div class="meta">📍 ${loc ? loc.icon + ' ' + loc.name : '未指定地点'} · 👥 ${chs} · 📖 ${e.evidence}</div>`;
+    timelineList.appendChild(el);
+  });
+
+  // 若关系图可见则重绘
+  if (document.getElementById('view-graph').classList.contains('active')) renderGraph();
+}
 
 // Tabs
 document.querySelectorAll('.tab').forEach(t => {
@@ -179,73 +325,7 @@ document.querySelectorAll('.tab').forEach(t => {
   });
 });
 
-// 人物列表
-const charList = document.getElementById('char-list');
-DATA.characters.forEach(c => {
-  const el = document.createElement('div');
-  el.className = 'char-card';
-  el.innerHTML = `
-    <div class="avatar">${c.avatar}</div>
-    <div class="name">${c.name}</div>
-    <div class="role">${c.role}</div>
-    <div class="trait">${c.identity}<br>${c.trait}</div>
-  `;
-  el.addEventListener('click', () => showCharDetail(c));
-  charList.appendChild(el);
-});
-
-// 地点列表
-const locList = document.getElementById('loc-list');
-DATA.locations.forEach(l => {
-  const el = document.createElement('div');
-  el.className = 'location-card';
-  el.innerHTML = `
-    <div class="icon">${l.icon}</div>
-    <div class="info">
-      <div class="name">${l.name}</div>
-      <div class="type">${l.type}</div>
-      <div class="desc">${l.desc}</div>
-    </div>
-  `;
-  locList.appendChild(el);
-});
-
-// 势力
-const factionList = document.getElementById('faction-list');
-DATA.factions.forEach(f => {
-  const members = DATA.characters.filter(c => c.faction === f.id);
-  const el = document.createElement('div');
-  el.className = 'faction-card';
-  el.style.borderLeftColor = f.color;
-  el.innerHTML = `
-    <div class="name" style="color:${f.color}">${f.name}</div>
-    <div class="desc">${f.desc} · ${f.type}</div>
-    <div class="faction-members">
-      ${members.map(m => `<span class="member-chip">${m.avatar} ${m.name}</span>`).join('')}
-    </div>
-  `;
-  factionList.appendChild(el);
-});
-
-// 时间线
-const timelineList = document.getElementById('timeline-list');
-DATA.events.forEach(e => {
-  const chars = e.characters.map(id => {
-    const c = DATA.characters.find(x => x.id === id);
-    return c ? `${c.avatar}${c.name}` : id;
-  }).join(' / ');
-  const loc = e.location ? DATA.locations.find(l => l.id === e.location) : null;
-  const el = document.createElement('div');
-  el.className = 'event-item';
-  el.innerHTML = `
-    <div class="title">${e.title}${e.flag ? `<span class="flag">${e.flag}</span>` : ''}</div>
-    <div class="desc">${e.desc}</div>
-    <div class="meta">📍 ${loc ? loc.icon + ' ' + loc.name : '未指定地点'} · 👥 ${chars} · 📖 ${e.evidence}</div>
-  `;
-  timelineList.appendChild(el);
-});
-
-// D3 关系图
+// D3 关系图（按当前集过滤）
 function renderGraph() {
   const container = document.getElementById('graph-container');
   container.innerHTML = '';
@@ -254,8 +334,8 @@ function renderGraph() {
   const svg = d3.select('#graph-container').append('svg')
     .attr('width', width).attr('height', height);
 
-  const nodes = DATA.characters.map(c => ({...c}));
-  const links = DATA.relations.map(r => ({...r, source: r.from, target: r.to}));
+  const nodes = visibleChars().map(c => ({...c}));
+  const links = visibleRelations().map(r => ({...r, source: r.from, target: r.to}));
 
   const simulation = d3.forceSimulation(nodes)
     .force('link', d3.forceLink(links).id(d => d.id).distance(120))
@@ -281,8 +361,8 @@ function renderGraph() {
     .on('click', (e,d) => showCharDetail(d));
 
   node.append('circle').attr('r', 28)
-    .attr('fill', d => d.role === '主角' ? '#f59e0b' : '#1e293b')
-    .attr('stroke', d => d.role === '主角' ? '#fbbf24' : '#3b82f6').attr('stroke-width', 3);
+    .attr('fill', d => d.role && d.role.includes('主角') ? '#f59e0b' : (d.role && d.role.includes('反派') ? '#7f1d1d' : '#1e293b'))
+    .attr('stroke', d => d.role && d.role.includes('主角') ? '#fbbf24' : (d.role && d.role.includes('反派') ? '#dc2626' : '#3b82f6')).attr('stroke-width', 3);
 
   node.append('text').text(d => d.avatar)
     .attr('font-size', 22).attr('text-anchor', 'middle').attr('dy', 7);
@@ -299,8 +379,8 @@ function renderGraph() {
 }
 
 function showCharDetail(c) {
-  const rels = DATA.relations.filter(r => r.from === c.id || r.to === c.id);
-  const events = DATA.events.filter(e => e.characters.includes(c.id));
+  const rels = visibleRelations().filter(r => r.from === c.id || r.to === c.id);
+  const events = visibleEvents().filter(e => (e.characters||[]).includes(c.id));
   const faction = DATA.factions.find(f => f.id === c.faction);
   document.getElementById('detail-content').innerHTML = `
     <h3>${c.avatar} ${c.name}</h3>
@@ -313,13 +393,16 @@ function showCharDetail(c) {
     <p style="font-size:12px">${rels.map(r => {
       const other = DATA.characters.find(x => x.id === (r.from === c.id ? r.to : r.from));
       return `${other ? other.name : ''}(${r.label})`;
-    }).join('、')}</p>
+    }).join('、') || '暂无'}</p>
     <p style="margin-top:10px;color:var(--accent)">📅 参与事件（${events.length}）</p>
-    <p style="font-size:12px">${events.map(e => e.title).join('、')}</p>
+    <p style="font-size:12px">${events.map(e => `第${e.ep}集·${e.title}`).join('、') || '暂无'}</p>
   `;
   document.getElementById('detail').classList.add('show');
 }
 function closeDetail() { document.getElementById('detail').classList.remove('show'); }
+
+// 首次渲染
+renderAll();
 </script>
 
 </body>

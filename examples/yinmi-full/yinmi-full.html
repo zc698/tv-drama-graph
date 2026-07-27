@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剧情图谱</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root {
+    --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#e2e8f0; --muted:#94a3b8;
+    --primary:#3b82f6; --accent:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{padding:20px 30px;background:linear-gradient(135deg,#1e40af,#7c3aed);border-bottom:2px solid var(--border);position:sticky;top:0;z-index:100}
+  header h1{font-size:22px;margin-bottom:5px}
+  header .subtitle{color:#cbd5e1;font-size:14px}
+  .tabs{display:flex;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:82px;z-index:99}
+  .tab{padding:14px 24px;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent;transition:all 0.2s;font-size:15px;font-weight:500}
+  .tab:hover{color:var(--text);background:rgba(59,130,246,0.05)}
+  .tab.active{color:var(--primary);border-bottom-color:var(--primary);background:rgba(59,130,246,0.1)}
+  .container{max-width:1400px;margin:0 auto;padding:30px}
+  /* 剧集进度条 */
+  .ep-bar{max-width:1400px;margin:0 auto;padding:16px 30px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .ep-bar .ep-label{font-size:14px;color:var(--accent);font-weight:bold;white-space:nowrap}
+  .ep-bar input[type=range]{flex:1;min-width:200px;accent-color:var(--accent);height:6px}
+  .ep-bar .ep-cur{font-size:13px;color:var(--muted);white-space:nowrap;min-width:180px}
+  .ep-bar .ep-hint{font-size:12px;color:#64748b;flex-basis:100%}
+  .view{display:none}
+  .view.active{display:block}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:15px;margin-bottom:25px}
+  .stat{background:var(--card);padding:18px;border-radius:10px;border:1px solid var(--border);text-align:center}
+  .stat .num{font-size:32px;font-weight:bold;color:var(--accent)}
+  .stat .label{font-size:12px;color:var(--muted);margin-top:5px}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px}
+  .panel h2{font-size:18px;margin-bottom:15px;color:var(--accent);border-bottom:1px solid var(--border);padding-bottom:10px}
+  #graph-container{width:100%;height:600px;background:#0a0f1e;border-radius:10px;border:1px solid var(--border);position:relative;overflow:hidden}
+  .card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:15px}
+  .char-card{background:rgba(15,23,42,0.6);border:1px solid var(--border);border-radius:10px;padding:15px;transition:all 0.2s;cursor:pointer}
+  .char-card:hover{border-color:var(--primary);transform:translateY(-2px)}
+  .char-card .avatar{font-size:36px;text-align:center;margin-bottom:8px}
+  .char-card .name{font-size:16px;font-weight:bold;color:#f8fafc;text-align:center}
+  .char-card .role{font-size:12px;color:var(--accent);text-align:center;margin:3px 0}
+  .char-card .trait{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .location-card{background:rgba(15,23,42,0.6);border:1px solid var(--border);border-radius:10px;padding:15px;display:flex;align-items:center;gap:12px}
+  .location-card .icon{font-size:36px}
+  .location-card .info .name{font-size:16px;font-weight:bold}
+  .location-card .info .type{font-size:12px;color:var(--accent)}
+  .location-card .info .desc{font-size:12px;color:var(--muted);margin-top:3px}
+  .faction-card{background:rgba(15,23,42,0.6);border-left:4px solid;border-radius:6px;padding:15px;margin-bottom:12px}
+  .faction-card .name{font-size:16px;font-weight:bold;margin-bottom:5px}
+  .faction-card .desc{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .faction-members{display:flex;flex-wrap:wrap;gap:6px}
+  .member-chip{background:rgba(59,130,246,0.2);border:1px solid var(--primary);padding:3px 10px;border-radius:20px;font-size:12px}
+  .timeline{position:relative;padding-left:30px}
+  .timeline::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:2px;background:var(--primary)}
+  .ep-group-title{font-size:14px;color:var(--primary);font-weight:bold;margin:18px 0 10px;position:relative}
+  .event-item{position:relative;background:rgba(15,23,42,0.6);border:1px solid var(--border);border-radius:10px;padding:15px;margin-bottom:15px}
+  .event-item::before{content:"";position:absolute;left:-25px;top:20px;width:12px;height:12px;background:var(--accent);border-radius:50%;border:3px solid var(--bg)}
+  .event-item .title{font-size:15px;font-weight:bold;color:#f8fafc;margin-bottom:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .event-item .ep-tag{background:var(--primary);color:#fff;padding:1px 8px;border-radius:4px;font-size:11px}
+  .event-item .flag{background:var(--accent);color:#000;padding:1px 6px;border-radius:4px;font-size:11px}
+  .event-item .desc{font-size:13px;color:var(--muted);margin:5px 0}
+  .event-item .meta{font-size:11px;color:#64748b;margin-top:8px}
+  .detail-panel{position:fixed;right:20px;top:180px;width:300px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;display:none;box-shadow:0 10px 40px rgba(0,0,0,0.5);z-index:200}
+  .detail-panel.show{display:block}
+  .detail-panel .close{position:absolute;right:15px;top:15px;cursor:pointer;color:var(--muted);font-size:20px}
+  .detail-panel h3{color:var(--accent);margin-bottom:10px}
+  .detail-panel p{font-size:13px;margin:5px 0;line-height:1.6}
+  .detail-panel .label{color:var(--muted);display:inline-block;width:70px}
+  .empty{color:#64748b;font-size:13px;padding:10px 0}
+  footer{text-align:center;padding:20px;color:var(--muted);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+  @media (max-width:768px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .container{padding:15px}
+    .detail-panel{position:relative;right:0;top:0;width:100%;margin-top:15px}
+    .ep-bar .ep-cur{min-width:0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="hd-title">🎬 剧情图谱</h1>
+  <div class="subtitle" id="hd-subtitle"></div>
+</header>
+
+<!-- 剧集进度条：拖动只显示到该集为止的信息，防剧透 -->
+<div class="ep-bar" id="ep-bar">
+  <span class="ep-label">🎬 剧集进度</span>
+  <input type="range" id="ep-slider" min="1" max="12" value="12" step="1">
+  <span class="ep-cur" id="ep-cur"></span>
+  <span class="ep-hint">拖动滑块查看剧情演进：只显示到当前集为止已出现的人物 / 关系 / 事件（防剧透）</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-view="overview">📊 总览</div>
+  <div class="tab" data-view="graph">🕸️ 人物关系</div>
+  <div class="tab" data-view="characters">👥 人物</div>
+  <div class="tab" data-view="locations">🗺️ 地点</div>
+  <div class="tab" data-view="factions">🏢 势力</div>
+  <div class="tab" data-view="timeline">📅 事件</div>
+</div>
+
+<div class="container">
+
+  <!-- 总览 -->
+  <div class="view active" id="view-overview">
+    <div class="stats">
+      <div class="stat"><div class="num" id="stat-chars">-</div><div class="label">人物</div></div>
+      <div class="stat"><div class="num" id="stat-locs">-</div><div class="label">地点</div></div>
+      <div class="stat"><div class="num" id="stat-factions">-</div><div class="label">势力</div></div>
+      <div class="stat"><div class="num" id="stat-relations">-</div><div class="label">关系</div></div>
+      <div class="stat"><div class="num" id="stat-events">-</div><div class="label">事件</div></div>
+    </div>
+    <div class="panel">
+      <h2 id="intro-title">剧集简介</h2>
+      <p style="line-height:1.8" id="intro-text"></p>
+    </div>
+    <div class="panel">
+      <h2>关键伏笔 / 转折</h2>
+      <div id="flag-list"></div>
+    </div>
+  </div>
+
+  <!-- 关系图 -->
+  <div class="view" id="view-graph">
+    <div class="panel">
+      <h2>人物关系网络（点击节点查看详情）</h2>
+      <div id="graph-container"></div>
+    </div>
+  </div>
+
+  <!-- 人物 -->
+  <div class="view" id="view-characters">
+    <div class="panel">
+      <h2 id="char-head">出场人物</h2>
+      <div class="card-grid" id="char-list"></div>
+    </div>
+  </div>
+
+  <!-- 地点 -->
+  <div class="view" id="view-locations">
+    <div class="panel">
+      <h2 id="loc-head">场景</h2>
+      <div class="card-grid" id="loc-list"></div>
+    </div>
+  </div>
+
+  <!-- 势力 -->
+  <div class="view" id="view-factions">
+    <div class="panel">
+      <h2 id="faction-head">势力/组织</h2>
+      <div id="faction-list"></div>
+    </div>
+  </div>
+
+  <!-- 事件 -->
+  <div class="view" id="view-timeline">
+    <div class="panel">
+      <h2 id="timeline-head">事件时间线</h2>
+      <div class="timeline" id="timeline-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="detail-panel" id="detail">
+  <span class="close" onclick="closeDetail()">✕</span>
+  <div id="detail-content"></div>
+</div>
+
+<footer>
+  🤖 机器猫制作 · 交互技术：D3.js · 剧集进度条支持防剧透浏览
+</footer>
+
+<script>
+const DATA = {
+  "meta": {
+    "title": "隐秘的角落",
+    "episode_total": 12,
+    "current_episode": 12,
+    "episode_title": "全12集 · 完整图谱",
+    "year": 2005,
+    "location": "宁州",
+    "intro": "2005年夏，海边小城宁州。少年宫奥数老师张东升在六峰山将岳父母推下山崖，这一幕被从福利院偷跑出来的严良、普普和本地少年朱朝阳用相机意外拍下。三个孩子决定用视频向张东升索要三十万为普普弟弟治病，由此坠入一张不断加码的死亡网络：朱晶晶坠楼、徐静被害、王立命丧水厂、朱永平与王瑶殒命、水厂大火……在成人世界的谎言与孩子们的算计交织中，一步步走向无法回头的结局。"
+  },
+  "characters": [
+    {"id": "P01", "name": "朱朝阳", "role": "主角", "identity": "宁州一中学生/年级第一", "trait": "内向早慧，逐渐走向心思深沉", "faction": "O04", "first_ep": 1, "avatar": "👦"},
+    {"id": "P02", "name": "周春红", "role": "母亲", "identity": "六峰山景区职工", "trait": "对儿子控制欲强，情感压抑", "faction": null, "first_ep": 1, "avatar": "👩"},
+    {"id": "P03", "name": "朱永平", "role": "生父", "identity": "永平水产厂老板", "trait": "重组家庭，愧对朝阳，第11集遇害", "faction": "O02", "first_ep": 1, "avatar": "👨"},
+    {"id": "P04", "name": "王瑶", "role": "继母", "identity": "朱永平现任妻子", "trait": "丧女后偏执追凶，第11集遇害", "faction": "O02", "first_ep": 1, "avatar": "👩‍🦰"},
+    {"id": "P05", "name": "朱晶晶", "role": "同父异母妹", "identity": "小学生", "trait": "任性，第3集少年宫坠楼身亡", "faction": "O02", "first_ep": 1, "avatar": "👧"},
+    {"id": "P06", "name": "严良", "role": "主角挚友", "identity": "福利院偷跑少年", "trait": "重情义、正直冲动，结局立志当警察", "faction": "O01", "first_ep": 1, "avatar": "🧒"},
+    {"id": "P07", "name": "普普", "role": "主角挚友", "identity": "福利院女孩", "trait": "早熟镇定，为救弟弟卷入，哮喘", "faction": "O01", "first_ep": 1, "avatar": "👧🏻"},
+    {"id": "P08", "name": "陈冠声(老陈)", "role": "警察", "identity": "即将退休民警", "trait": "责任心强，欲收养严良，被王立捅伤", "faction": "O03", "first_ep": 1, "avatar": "👮"},
+    {"id": "P09", "name": "严文斌", "role": "严良之父", "identity": "吸毒后送精神病院", "trait": "希望严良做好人，赠梨告别", "faction": null, "first_ep": 4, "avatar": "👤"},
+    {"id": "P10", "name": "叶军", "role": "警察", "identity": "叶驰敏父亲/办案民警", "trait": "敏锐，最终锁定张东升", "faction": "O03", "first_ep": 1, "avatar": "🧑"},
+    {"id": "P11", "name": "叶驰敏", "role": "同学", "identity": "朱朝阳同班", "trait": "好强，与朝阳成绩相争", "faction": "O04", "first_ep": 1, "avatar": "👧🏼"},
+    {"id": "P12", "name": "班主任", "role": "老师", "identity": "朱朝阳班主任", "trait": "关心学生", "faction": "O04", "first_ep": 1, "avatar": "🧑‍🏫"},
+    {"id": "P13", "name": "张东升", "role": "核心反派", "identity": "少年宫奥数代课老师", "trait": "伪善克制的连环杀人者", "faction": "O05", "first_ep": 1, "avatar": "🕶️"},
+    {"id": "P14", "name": "徐静", "role": "反派之妻", "identity": "张东升妻子", "trait": "欲离婚，第6集被下药溺亡", "faction": "O06", "first_ep": 2, "avatar": "👩‍💼"},
+    {"id": "P15", "name": "王立", "role": "反派帮凶", "identity": "王瑶弟弟/混混", "trait": "凶狠，为侄女报仇，第9集被张东升杀", "faction": "O02", "first_ep": 8, "avatar": "😤"},
+    {"id": "P16", "name": "马主任", "role": "情人", "identity": "景区周春红领导", "trait": "与周春红有私情后变心", "faction": null, "first_ep": 5, "avatar": "🧔"},
+    {"id": "P17", "name": "欣欣", "role": "动机人物", "identity": "普普弟弟", "trait": "白血病患儿，结局手术成功", "faction": null, "first_ep": 2, "avatar": "🧒🏻"},
+    {"id": "P18", "name": "徐父(岳父)", "role": "受害者", "identity": "张东升岳父", "trait": "第1集六峰山被推下山", "faction": "O06", "first_ep": 1, "avatar": "👴"},
+    {"id": "P19", "name": "徐母(岳母)", "role": "受害者", "identity": "张东升岳母", "trait": "第1集六峰山被推下山", "faction": "O06", "first_ep": 1, "avatar": "👵"},
+    {"id": "P20", "name": "牌姐", "role": "配角", "identity": "高利贷放贷人", "trait": "张东升借三十万处", "faction": null, "first_ep": 8, "avatar": "💰"}
+  ],
+  "locations": [
+    {"id": "L01", "name": "宁州一中", "icon": "🏫", "type": "学校", "desc": "期末家长会举办地"},
+    {"id": "L02", "name": "朱朝阳家", "icon": "🏠", "type": "住宅", "desc": "严良普普借宿处"},
+    {"id": "L03", "name": "商场", "icon": "🏬", "type": "商业", "desc": "父亲买鞋+踩鞋事件"},
+    {"id": "L04", "name": "六峰山", "icon": "⛰️", "type": "景区", "desc": "张东升谋杀岳父母、被相机拍下之地"},
+    {"id": "L05", "name": "景区", "icon": "🌄", "type": "景区", "desc": "周春红工作的景区/广播室自曝"},
+    {"id": "L06", "name": "少年宫", "icon": "🎨", "type": "教育", "desc": "张东升代课处/朱晶晶坠楼地"},
+    {"id": "L07", "name": "张东升家", "icon": "🏢", "type": "住宅", "desc": "交易与藏匿地"},
+    {"id": "L08", "name": "滨海码头", "icon": "⚓", "type": "码头", "desc": "严良普普藏身的船"},
+    {"id": "L09", "name": "水厂", "icon": "🏭", "type": "工厂", "desc": "永平水产厂厂房，多起凶案核心地"},
+    {"id": "L10", "name": "医院", "icon": "🏥", "type": "医院", "desc": "朱朝阳、普普、陈冠声就医处"},
+    {"id": "L11", "name": "新华书店", "icon": "📚", "type": "商业", "desc": "多次交易与偶遇地"},
+    {"id": "L12", "name": "公安局", "icon": "🚓", "type": "机关", "desc": "笔录、指认、坦白地"},
+    {"id": "L13", "name": "精神病院", "icon": "🏥", "type": "医院", "desc": "严文斌疗养地"}
+  ],
+  "factions": [
+    {"id": "O01", "name": "福利院阵营", "type": "组织", "color": "#8b5cf6", "desc": "严良、普普的来处"},
+    {"id": "O02", "name": "永平水产厂/朱家", "type": "家族企业", "color": "#f59e0b", "desc": "朱永平家族(含王瑶、朱晶晶、王立)"},
+    {"id": "O03", "name": "宁州警方", "type": "公安机关", "color": "#3b82f6", "desc": "陈冠声、叶军所属"},
+    {"id": "O04", "name": "宁州一中", "type": "学校", "color": "#10b981", "desc": "朱朝阳、叶驰敏就读"},
+    {"id": "O05", "name": "少年宫(张东升)", "type": "教育机构", "color": "#dc2626", "desc": "张东升代课与犯罪据点"},
+    {"id": "O06", "name": "徐家", "type": "家族", "color": "#64748b", "desc": "徐静及其父母，张东升姻亲(全遇害)"}
+  ],
+  "relations": [
+    {"from": "P01", "to": "P02", "type": "亲属", "label": "母子", "color": "#e11d48"},
+    {"from": "P01", "to": "P03", "type": "亲属", "label": "父子(疏远)", "color": "#e11d48"},
+    {"from": "P03", "to": "P04", "type": "亲属", "label": "夫妻", "color": "#e11d48"},
+    {"from": "P03", "to": "P05", "type": "亲属", "label": "父女", "color": "#e11d48"},
+    {"from": "P04", "to": "P05", "type": "亲属", "label": "母女", "color": "#e11d48"},
+    {"from": "P01", "to": "P05", "type": "敌对", "label": "同父异母(冲突)", "color": "#dc2626"},
+    {"from": "P06", "to": "P07", "type": "同伴", "label": "同伴", "color": "#10b981"},
+    {"from": "P06", "to": "P01", "type": "友好", "label": "挚友(后决裂又和解)", "color": "#10b981"},
+    {"from": "P07", "to": "P01", "type": "友好", "label": "朋友", "color": "#10b981"},
+    {"from": "P06", "to": "P09", "type": "亲属", "label": "父子", "color": "#e11d48"},
+    {"from": "P08", "to": "P09", "type": "旧识", "label": "旧识", "color": "#f59e0b"},
+    {"from": "P08", "to": "P06", "type": "追寻", "label": "寻找/欲收养", "color": "#3b82f6"},
+    {"from": "P10", "to": "P11", "type": "亲属", "label": "父女", "color": "#e11d48"},
+    {"from": "P12", "to": "P01", "type": "师生", "label": "师生", "color": "#8b5cf6"},
+    {"from": "P12", "to": "P02", "type": "师生", "label": "老师-家长", "color": "#8b5cf6"},
+    {"from": "P13", "to": "P14", "type": "亲属", "label": "夫妻(将离婚)", "color": "#e11d48"},
+    {"from": "P14", "to": "P18", "type": "亲属", "label": "父女", "color": "#e11d48"},
+    {"from": "P14", "to": "P19", "type": "亲属", "label": "母女", "color": "#e11d48"},
+    {"from": "P13", "to": "P18", "type": "敌对", "label": "翁婿(谋杀)", "color": "#dc2626"},
+    {"from": "P13", "to": "P19", "type": "敌对", "label": "翁婿(谋杀)", "color": "#dc2626"},
+    {"from": "P13", "to": "P01", "type": "敌对", "label": "要挟/交易/对峙", "color": "#dc2626"},
+    {"from": "P13", "to": "P06", "type": "敌对", "label": "对抗", "color": "#dc2626"},
+    {"from": "P13", "to": "P07", "type": "敌对", "label": "要挟(后收留)", "color": "#dc2626"},
+    {"from": "P04", "to": "P15", "type": "亲属", "label": "姐弟", "color": "#e11d48"},
+    {"from": "P15", "to": "P01", "type": "敌对", "label": "施暴逼供", "color": "#dc2626"},
+    {"from": "P13", "to": "P15", "type": "敌对", "label": "杀害", "color": "#dc2626"},
+    {"from": "P02", "to": "P16", "type": "旧识", "label": "私情(后变心)", "color": "#f59e0b"},
+    {"from": "P07", "to": "P17", "type": "亲属", "label": "姐弟", "color": "#e11d48"},
+    {"from": "P08", "to": "P10", "type": "友好", "label": "警队同事", "color": "#10b981"},
+    {"from": "P10", "to": "P13", "type": "追寻", "label": "调查/锁定", "color": "#3b82f6"},
+    {"from": "P13", "to": "P20", "type": "旧识", "label": "借高利贷", "color": "#f59e0b"},
+    {"from": "P08", "to": "P01", "type": "追寻", "label": "关注/调查", "color": "#3b82f6"}
+  ],
+  "events": [
+    {"id": "E01", "ep": 1, "title": "期末家长会", "location": "L01", "characters": ["P01", "P02", "P10", "P11", "P12"], "desc": "2005年夏，宁州一中举办期末家长会", "evidence": "第1集开场"},
+    {"id": "E02", "ep": 1, "title": "叶军打断家长会", "location": "L01", "characters": ["P10", "P11"], "desc": "叶军迟到打断会议，让叶驰敏坐立难安", "evidence": "第1集家长会场景"},
+    {"id": "E03", "ep": 1, "title": "老师与周春红谈话", "location": "L01", "characters": ["P02", "P12"], "desc": "老师提醒朱朝阳性格内向，周春红态度强硬", "evidence": "第1集会后场景"},
+    {"id": "E04", "ep": 1, "title": "严良普普偷跑", "location": null, "characters": ["P06", "P07"], "desc": "两人从福利院偷跑到宁州", "evidence": "第1集"},
+    {"id": "E05", "ep": 1, "title": "严良普普借宿朱家", "location": "L02", "characters": ["P01", "P06", "P07"], "desc": "两人到朱朝阳家借宿，打破朱的暑假生活", "evidence": "第1集"},
+    {"id": "E06", "ep": 1, "title": "陈冠声得知严良偷跑", "location": null, "characters": ["P08"], "desc": "民警老陈得知消息，决心一定要找到严良", "evidence": "第1集"},
+    {"id": "E07", "ep": 1, "title": "商场踩鞋事件", "location": "L03", "characters": ["P01", "P03", "P04", "P05"], "desc": "朱晶晶玩闹踩脏朱朝阳新鞋，朱朝阳委屈回家", "evidence": "第1集"},
+    {"id": "E08", "ep": 1, "title": "六峰山约定", "location": "L04", "characters": ["P01", "P06", "P07"], "desc": "三人开心地约定六峰山之旅", "evidence": "第1集结尾", "flag": "伏笔"},
+    {"id": "E09", "ep": 1, "title": "六峰山谋杀被拍下", "location": "L04", "characters": ["P13", "P18", "P19", "P01", "P06", "P07"], "desc": "张东升在六峰山将岳父母推下山崖，三个孩子用相机意外拍下全过程", "evidence": "第1集结尾", "flag": "核心伏笔"},
+    {"id": "E10", "ep": 2, "title": "张东升警局做笔录", "location": "L12", "characters": ["P13", "P14"], "desc": "张东升伪装愧疚完成笔录，徐静当众扇他耳光", "evidence": "第2集开场"},
+    {"id": "E11", "ep": 2, "title": "决定写警告信", "location": "L02", "characters": ["P01", "P06", "P07"], "desc": "普普提议先警告凶手，三人决定写警告信并寻找车主", "evidence": "第2集"},
+    {"id": "E12", "ep": 2, "title": "书店偶遇/严良偷手机", "location": "L11", "characters": ["P01", "P06", "P07", "P13"], "desc": "朱朝阳在书店遇张东升解数学题，普普确认其身份，严良偷走张东升手机", "evidence": "第2集"},
+    {"id": "E13", "ep": 2, "title": "少年宫坠楼(悬念)", "location": "L06", "characters": ["P06", "P08"], "desc": "严良躲避陈冠声进少年宫，争吵间有人从楼上坠落", "evidence": "第2集结尾", "flag": "悬念"},
+    {"id": "E14", "ep": 3, "title": "张东升当奥数代课老师", "location": "L06", "characters": ["P13", "P01"], "desc": "张东升成为朱朝阳奥数班临时代课老师，为人师表毫无破绽", "evidence": "第3集开场"},
+    {"id": "E15", "ep": 3, "title": "普普引开朱晶晶", "location": "L06", "characters": ["P07", "P05"], "desc": "普普把朱晶晶骗到阁楼警告她别再欺负人", "evidence": "第3集"},
+    {"id": "E16", "ep": 3, "title": "朱晶晶坠楼身亡", "location": "L06", "characters": ["P01", "P05", "P07"], "desc": "朱晶晶激动站上窗边，朱朝阳来不及拉住，坠楼身亡", "evidence": "第3集", "flag": "转折"},
+    {"id": "E17", "ep": 3, "title": "验尸报告现疑点", "location": "L12", "characters": ["P10"], "desc": "朱晶晶口中检出他人血液皮肤组织，警方判断死前有冲突", "evidence": "第3集"},
+    {"id": "E18", "ep": 4, "title": "张东升提出买视频", "location": "L06", "characters": ["P13", "P01", "P06", "P07"], "desc": "张东升发现警告信，找到孩子提出买断偷拍视频", "evidence": "第4集"},
+    {"id": "E19", "ep": 4, "title": "开价三十万/给银行卡", "location": "L07", "characters": ["P13", "P01", "P07"], "desc": "严良狮子大开口要三十万，张东升交出银行卡承诺每月存三万", "evidence": "第4集"},
+    {"id": "E20", "ep": 4, "title": "相机落在陈冠声家", "location": null, "characters": ["P06", "P08"], "desc": "严良与陈冠声争吵逃走，相机遗落陈家", "evidence": "第4集"},
+    {"id": "E21", "ep": 4, "title": "张东升目睹妻子出轨", "location": "L07", "characters": ["P13", "P14"], "desc": "张东升倒垃圾时撞见徐静与他人亲密，隐忍不发", "evidence": "第4集", "flag": "伏笔"},
+    {"id": "E22", "ep": 5, "title": "王瑶指认朱朝阳", "location": "L12", "characters": ["P04", "P01", "P03"], "desc": "王瑶在监控前指认朱朝阳是凶手，但无证据", "evidence": "第5集"},
+    {"id": "E23", "ep": 5, "title": "王瑶殴打朱朝阳", "location": "L02", "characters": ["P04", "P01", "P02"], "desc": "王瑶街头追打朱朝阳，与周春红爆发冲突", "evidence": "第5集"},
+    {"id": "E24", "ep": 5, "title": "周春红广播室自曝私情", "location": "L05", "characters": ["P02", "P16", "P01"], "desc": "王瑶广播揭发，周春红当众说出与马主任的关系，被朱朝阳听见", "evidence": "第5集结尾", "flag": "转折"},
+    {"id": "E25", "ep": 6, "title": "徐静提出离婚", "location": "L07", "characters": ["P13", "P14"], "desc": "徐静拟好离婚协议要张东升签字，张东升挽留无果", "evidence": "第6集"},
+    {"id": "E26", "ep": 6, "title": "朱永平录音笔试探", "location": null, "characters": ["P03", "P01"], "desc": "朱永平藏录音笔试探朱朝阳是否害妹，被朝阳发现", "evidence": "第6集", "flag": "父子裂痕"},
+    {"id": "E27", "ep": 6, "title": "张东升换药害妻", "location": "L07", "characters": ["P13", "P14"], "desc": "张东升在送徐静离开时偷换药盒中的药", "evidence": "第6集", "flag": "伏笔回收"},
+    {"id": "E28", "ep": 6, "title": "徐静海边身亡", "location": "L08", "characters": ["P14", "P13"], "desc": "第二天海边发现徐静尸体", "evidence": "第6集结尾", "flag": "转折"},
+    {"id": "E29", "ep": 7, "title": "叶军带女儿找张东升补课", "location": "L07", "characters": ["P10", "P11", "P13"], "desc": "叶军求张东升给女儿补课，张东升趁机藏刀，叶军得知其妻新丧起疑", "evidence": "第7集", "flag": "伏笔"},
+    {"id": "E30", "ep": 7, "title": "严良复制视频卡", "location": "L11", "characters": ["P06", "P01"], "desc": "严良要朱朝阳复制一份视频以便自首担责，朝阳复制后犹豫", "evidence": "第7集", "flag": "关键道具"},
+    {"id": "E31", "ep": 7, "title": "严良见到疯癫的父亲", "location": "L13", "characters": ["P06", "P09", "P08"], "desc": "严良在精神病院见到神志不清的严文斌，深受打击后再次逃走", "evidence": "第7集"},
+    {"id": "E32", "ep": 8, "title": "王立回乡得知晶晶死", "location": null, "characters": ["P15", "P04"], "desc": "王瑶弟弟王立外地归来，得知侄女被害，决意替姐报仇", "evidence": "第8集"},
+    {"id": "E33", "ep": 8, "title": "王立游泳馆施暴朱朝阳", "location": "L10", "characters": ["P15", "P01", "P03"], "desc": "王立将朱朝阳按进水中逼问，朱永平及时赶回相救", "evidence": "第8集"},
+    {"id": "E34", "ep": 8, "title": "张东升借高利贷凑钱", "location": null, "characters": ["P13", "P20"], "desc": "张东升向牌姐借高利贷凑齐三十万准备交易", "evidence": "第8集"},
+    {"id": "E35", "ep": 8, "title": "新华书店三十万交易", "location": "L11", "characters": ["P13", "P01", "P06", "P10", "P11"], "desc": "书店内完成交易，张东升故意提示帮朱朝阳严良避开叶军脱身", "evidence": "第8集"},
+    {"id": "E36", "ep": 9, "title": "陈冠声被王立捅伤", "location": "L08", "characters": ["P08", "P06", "P15"], "desc": "严良与王立打斗，陈冠声上前呵斥被王立用碎瓶口捅伤", "evidence": "第9集", "flag": "转折"},
+    {"id": "E37", "ep": 9, "title": "王立绑架朱朝阳到水厂", "location": "L09", "characters": ["P15", "P01"], "desc": "王立再次抓走朱朝阳关进水厂车中，张东升与普普尾随", "evidence": "第9集"},
+    {"id": "E38", "ep": 9, "title": "张东升杀王立", "location": "L09", "characters": ["P13", "P15", "P01"], "desc": "张东升为拿钱与王立冲突，持匕首将其杀害，尸体藏入冷藏箱", "evidence": "第9集", "flag": "高潮"},
+    {"id": "E39", "ep": 9, "title": "普普请求张东升收留", "location": "L07", "characters": ["P07", "P06", "P13"], "desc": "台风改行程，普普身体不适，二人只得求张东升收留", "evidence": "第9集结尾"},
+    {"id": "E40", "ep": 10, "title": "朱朝阳偷水厂钥匙", "location": "L02", "characters": ["P01", "P03", "P13"], "desc": "朱朝阳从父亲钱包偷出水厂钥匙交给张东升", "evidence": "第10集"},
+    {"id": "E41", "ep": 10, "title": "张东升识破复制卡骗局", "location": "L07", "characters": ["P13", "P06", "P07"], "desc": "张东升发现相机空无内容，得知复制卡真相，与孩子撕破脸", "evidence": "第10集", "flag": "转折"},
+    {"id": "E42", "ep": 10, "title": "普普哮喘复发送医", "location": "L10", "characters": ["P07", "P13"], "desc": "普普对猫过敏加受刺激，哮喘复发昏倒，张东升被迫送医", "evidence": "第10集结尾", "flag": "转折"},
+    {"id": "E43", "ep": 11, "title": "朱永平水厂发现王立尸体", "location": "L09", "characters": ["P03", "P04", "P13"], "desc": "朱永平王瑶到水厂发现王立尸体，被张东升敲昏、勒杀", "evidence": "第11集", "flag": "高潮"},
+    {"id": "E44", "ep": 11, "title": "张东升杀朱永平", "location": "L09", "characters": ["P13", "P03", "P01", "P06"], "desc": "张东升将朱朝阳父子绑一起，打斗中杀害朱永平", "evidence": "第11集", "flag": "高潮"},
+    {"id": "E45", "ep": 11, "title": "纵火水厂/管道逃生", "location": "L09", "characters": ["P13", "P01", "P06"], "desc": "张东升锁冷库纵火，严良朱朝阳从排风管道死里逃生", "evidence": "第11集结尾", "flag": "高潮"},
+    {"id": "E46", "ep": 12, "title": "朱朝阳警局坦白(部分)", "location": "L12", "characters": ["P01", "P10"], "desc": "朱朝阳在叶军安慰下向警方坦白，但仍有隐瞒", "evidence": "第12集"},
+    {"id": "E47", "ep": 12, "title": "严良探父告别(梨)", "location": "L13", "characters": ["P06", "P09"], "desc": "严良探望父亲道别，父亲将手中的梨递给他", "evidence": "第12集", "flag": "情感"},
+    {"id": "E48", "ep": 12, "title": "叶军锁定张东升", "location": "L12", "characters": ["P10", "P13"], "desc": "叶军通过药物、岳父母案、六峰山监控锁定张东升，决定逮捕", "evidence": "第12集", "flag": "破案"},
+    {"id": "E49", "ep": 12, "title": "水厂最终对峙", "location": "L09", "characters": ["P13", "P01", "P06"], "desc": "严良阻止朱朝阳动手，张东升执迷不悟最终被警方击毙", "evidence": "第12集结局", "flag": "结局"},
+    {"id": "E50", "ep": 12, "title": "少年们的结局", "location": "L01", "characters": ["P01", "P06", "P07", "P17"], "desc": "普普与欣欣手术成功，严良立志当警察，朱朝阳向叶军坦白全过程", "evidence": "第12集结局", "flag": "结局"}
+  ]
+}
+;
+
+// ============ 剧集进度状态 ============
+const TOTAL_EP = DATA.meta.episode_total || Math.max(...DATA.events.map(e => e.ep || 1), 1);
+let curEp = TOTAL_EP;
+
+// 头部
+document.title = (DATA.meta.title || '剧情图谱') + ' · 剧情图谱';
+document.getElementById('hd-title').textContent = '🎬 ' + (DATA.meta.title || '剧情图谱') + ' · 剧情图谱';
+
+// 进度条初始化
+const slider = document.getElementById('ep-slider');
+slider.max = TOTAL_EP;
+slider.value = TOTAL_EP;
+slider.addEventListener('input', () => { curEp = +slider.value; renderAll(); });
+
+// 按当前集过滤
+function visibleEvents() { return DATA.events.filter(e => (e.ep || 1) <= curEp); }
+function visibleCharIds() {
+  const ids = new Set();
+  // 事件里出现过的人物
+  visibleEvents().forEach(e => (e.characters||[]).forEach(id => ids.add(id)));
+  // 以及 first_ep 已到的人物（即使没进事件）
+  DATA.characters.forEach(c => { if ((c.first_ep || 1) <= curEp) ids.add(c.id); });
+  return ids;
+}
+function visibleChars() { const ids = visibleCharIds(); return DATA.characters.filter(c => ids.has(c.id)); }
+function visibleRelations() {
+  const ids = visibleCharIds();
+  return DATA.relations.filter(r => ids.has(r.from) && ids.has(r.to));
+}
+function visibleLocations() {
+  const locIds = new Set(visibleEvents().map(e => e.location).filter(Boolean));
+  return DATA.locations.filter(l => locIds.has(l.id));
+}
+function visibleFactions() {
+  const chars = visibleChars();
+  const facIds = new Set(chars.map(c => c.faction).filter(Boolean));
+  return DATA.factions.filter(f => facIds.has(f.id));
+}
+
+// ============ 渲染 ============
+function renderAll() {
+  const chars = visibleChars(), locs = visibleLocations(), facs = visibleFactions();
+  const rels = visibleRelations(), evts = visibleEvents();
+
+  // 进度文字
+  document.getElementById('ep-cur').textContent =
+    curEp >= TOTAL_EP ? `第 ${TOTAL_EP} 集（全剧）` : `看到第 ${curEp} / ${TOTAL_EP} 集`;
+  // 副标题
+  document.getElementById('hd-subtitle').textContent =
+    `${DATA.meta.year ? DATA.meta.year + '年 · ' : ''}${DATA.meta.location || ''} · 当前进度：第${curEp}集 · 由机器猫🤖生成`;
+
+  // 统计
+  document.getElementById('stat-chars').textContent = chars.length;
+  document.getElementById('stat-locs').textContent = locs.length;
+  document.getElementById('stat-factions').textContent = facs.length;
+  document.getElementById('stat-relations').textContent = rels.length;
+  document.getElementById('stat-events').textContent = evts.length;
+
+  // 简介
+  document.getElementById('intro-title').textContent =
+    `剧集简介（${DATA.meta.title}）`;
+  document.getElementById('intro-text').textContent =
+    DATA.meta.intro || `《${DATA.meta.title}》全${TOTAL_EP}集剧情图谱。拖动上方进度条可按集查看人物、关系与事件的演进。`;
+
+  // 伏笔/转折
+  const flagBox = document.getElementById('flag-list');
+  const flagged = evts.filter(e => e.flag);
+  flagBox.innerHTML = flagged.length ? flagged.map(e => `
+    <div class="event-item">
+      <div class="title"><span class="ep-tag">第${e.ep}集</span>${e.title} <span class="flag">${e.flag}</span></div>
+      <div class="desc">${e.desc}</div>
+    </div>`).join('') : '<div class="empty">当前进度暂无标记伏笔/转折</div>';
+
+  // 人物
+  document.getElementById('char-head').textContent = `出场人物（${chars.length}人）`;
+  const charList = document.getElementById('char-list');
+  charList.innerHTML = '';
+  chars.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'char-card';
+    el.innerHTML = `<div class="avatar">${c.avatar}</div><div class="name">${c.name}</div><div class="role">${c.role}</div><div class="trait">${c.identity}<br>${c.trait}</div>`;
+    el.addEventListener('click', () => showCharDetail(c));
+    charList.appendChild(el);
+  });
+
+  // 地点
+  document.getElementById('loc-head').textContent = `场景（${locs.length}处）`;
+  const locList = document.getElementById('loc-list');
+  locList.innerHTML = locs.length ? '' : '<div class="empty">当前进度暂无场景</div>';
+  locs.forEach(l => {
+    const el = document.createElement('div');
+    el.className = 'location-card';
+    el.innerHTML = `<div class="icon">${l.icon}</div><div class="info"><div class="name">${l.name}</div><div class="type">${l.type}</div><div class="desc">${l.desc}</div></div>`;
+    locList.appendChild(el);
+  });
+
+  // 势力
+  document.getElementById('faction-head').textContent = `势力/组织（${facs.length}个）`;
+  const factionList = document.getElementById('faction-list');
+  factionList.innerHTML = facs.length ? '' : '<div class="empty">当前进度暂无势力</div>';
+  facs.forEach(f => {
+    const members = chars.filter(c => c.faction === f.id);
+    const el = document.createElement('div');
+    el.className = 'faction-card';
+    el.style.borderLeftColor = f.color;
+    el.innerHTML = `<div class="name" style="color:${f.color}">${f.name}</div><div class="desc">${f.desc} · ${f.type}</div><div class="faction-members">${members.map(m => `<span class="member-chip">${m.avatar} ${m.name}</span>`).join('')}</div>`;
+    factionList.appendChild(el);
+  });
+
+  // 时间线（按集分组）
+  document.getElementById('timeline-head').textContent = `事件时间线（${evts.length}件）`;
+  const timelineList = document.getElementById('timeline-list');
+  timelineList.innerHTML = '';
+  let lastEp = null;
+  evts.slice().sort((a,b) => (a.ep||1)-(b.ep||1)).forEach(e => {
+    if (e.ep !== lastEp) {
+      const g = document.createElement('div');
+      g.className = 'ep-group-title';
+      g.textContent = `第 ${e.ep} 集`;
+      timelineList.appendChild(g);
+      lastEp = e.ep;
+    }
+    const chs = (e.characters||[]).map(id => {
+      const c = DATA.characters.find(x => x.id === id);
+      return c ? `${c.avatar}${c.name}` : id;
+    }).join(' / ');
+    const loc = e.location ? DATA.locations.find(l => l.id === e.location) : null;
+    const el = document.createElement('div');
+    el.className = 'event-item';
+    el.innerHTML = `<div class="title">${e.title}${e.flag ? `<span class="flag">${e.flag}</span>` : ''}</div><div class="desc">${e.desc}</div><div class="meta">📍 ${loc ? loc.icon + ' ' + loc.name : '未指定地点'} · 👥 ${chs} · 📖 ${e.evidence}</div>`;
+    timelineList.appendChild(el);
+  });
+
+  // 若关系图可见则重绘
+  if (document.getElementById('view-graph').classList.contains('active')) renderGraph();
+}
+
+// Tabs
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('view-' + t.dataset.view).classList.add('active');
+    if (t.dataset.view === 'graph') renderGraph();
+  });
+});
+
+// D3 关系图（按当前集过滤）
+function renderGraph() {
+  const container = document.getElementById('graph-container');
+  container.innerHTML = '';
+  const width = container.clientWidth;
+  const height = 600;
+  const svg = d3.select('#graph-container').append('svg')
+    .attr('width', width).attr('height', height);
+
+  const nodes = visibleChars().map(c => ({...c}));
+  const links = visibleRelations().map(r => ({...r, source: r.from, target: r.to}));
+
+  const simulation = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d => d.id).distance(120))
+    .force('charge', d3.forceManyBody().strength(-400))
+    .force('center', d3.forceCenter(width/2, height/2))
+    .force('collision', d3.forceCollide().radius(50));
+
+  const link = svg.append('g').selectAll('line')
+    .data(links).enter().append('line')
+    .attr('stroke', d => d.color).attr('stroke-width', 2).attr('opacity', 0.6);
+
+  const linkLabel = svg.append('g').selectAll('text')
+    .data(links).enter().append('text')
+    .text(d => d.label).attr('font-size', 10).attr('fill', '#94a3b8').attr('text-anchor', 'middle');
+
+  const node = svg.append('g').selectAll('g')
+    .data(nodes).enter().append('g')
+    .style('cursor', 'pointer')
+    .call(d3.drag()
+      .on('start', (e,d) => { if(!e.active) simulation.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; })
+      .on('drag', (e,d) => { d.fx=e.x; d.fy=e.y; })
+      .on('end', (e,d) => { if(!e.active) simulation.alphaTarget(0); d.fx=null; d.fy=null; }))
+    .on('click', (e,d) => showCharDetail(d));
+
+  node.append('circle').attr('r', 28)
+    .attr('fill', d => d.role && d.role.includes('主角') ? '#f59e0b' : (d.role && d.role.includes('反派') ? '#7f1d1d' : '#1e293b'))
+    .attr('stroke', d => d.role && d.role.includes('主角') ? '#fbbf24' : (d.role && d.role.includes('反派') ? '#dc2626' : '#3b82f6')).attr('stroke-width', 3);
+
+  node.append('text').text(d => d.avatar)
+    .attr('font-size', 22).attr('text-anchor', 'middle').attr('dy', 7);
+
+  node.append('text').text(d => d.name)
+    .attr('font-size', 12).attr('text-anchor', 'middle').attr('dy', 45).attr('fill', '#e2e8f0');
+
+  simulation.on('tick', () => {
+    link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+        .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+    linkLabel.attr('x', d => (d.source.x + d.target.x)/2).attr('y', d => (d.source.y + d.target.y)/2);
+    node.attr('transform', d => `translate(${d.x},${d.y})`);
+  });
+}
+
+function showCharDetail(c) {
+  const rels = visibleRelations().filter(r => r.from === c.id || r.to === c.id);
+  const events = visibleEvents().filter(e => (e.characters||[]).includes(c.id));
+  const faction = DATA.factions.find(f => f.id === c.faction);
+  document.getElementById('detail-content').innerHTML = `
+    <h3>${c.avatar} ${c.name}</h3>
+    <p><span class="label">身份：</span>${c.identity}</p>
+    <p><span class="label">定位：</span>${c.role}</p>
+    <p><span class="label">特征：</span>${c.trait}</p>
+    <p><span class="label">势力：</span>${faction ? faction.name : '无'}</p>
+    <p><span class="label">首次出场：</span>第${c.first_ep}集</p>
+    <p style="margin-top:10px;color:var(--accent)">🔗 关系（${rels.length}）</p>
+    <p style="font-size:12px">${rels.map(r => {
+      const other = DATA.characters.find(x => x.id === (r.from === c.id ? r.to : r.from));
+      return `${other ? other.name : ''}(${r.label})`;
+    }).join('、') || '暂无'}</p>
+    <p style="margin-top:10px;color:var(--accent)">📅 参与事件（${events.length}）</p>
+    <p style="font-size:12px">${events.map(e => `第${e.ep}集·${e.title}`).join('、') || '暂无'}</p>
+  `;
+  document.getElementById('detail').classList.add('show');
+}
+function closeDetail() { document.getElementById('detail').classList.remove('show'); }
+
+// 首次渲染
+renderAll();
+</script>
+
+</body>
+</html>
